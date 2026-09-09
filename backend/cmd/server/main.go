@@ -68,13 +68,13 @@ func main() {
 
 	router.GET("/health", handler.HealthCheck)
 
-	public := router.Group("/api/auth")
+	public := router.Group("/api/v1/auth")
 	public.POST("/register", authHandler.Register)
 	public.POST("/login", authHandler.Login)
 	public.GET("/google", authHandler.GoogleLogin)
 	public.GET("/google/callback", authHandler.GoogleCallback)
 
-	protected := router.Group("/api")
+	protected := router.Group("/api/v1")
 	protected.Use(middleware.AuthRequired())
 	protected.GET("/auth/me", authHandler.Me)
 	protected.POST("/auth/logout", authHandler.Logout)

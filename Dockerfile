@@ -13,8 +13,6 @@ FROM alpine:3.19
 WORKDIR /app
 COPY --from=builder /app/main .
 
-COPY .env.production .env
-
 EXPOSE 8082
 
 CMD ["./main"]

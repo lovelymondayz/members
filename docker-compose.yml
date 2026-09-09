@@ -40,12 +40,10 @@ services:
       DB_HOST: db
       DB_PORT: 5432
       DB_USER: members
-      DB_PASSWORD: members_secret
       DB_NAME: members
-      JWT_SECRET: c01ab85b0fe8fcac447abc44125bcedc50d52c6bba4ba1ff6b6e7db0f4894ffd
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL:-http://localhost:8082/api/auth/google/callback}
+      GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL:-http://localhost:8082/api/v1/auth/google/callback}
     depends_on:
       db:
         condition: service_healthy
