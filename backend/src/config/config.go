@@ -8,13 +8,13 @@ import (
 )
 
 type Config struct {
-	AppEnv  string
-	Port    string
-	DBHost  string
-	DBPort  string
-	DBUser  string
-	DBPass  string
-	DBName  string
+	AppEnv    string
+	Port      string
+	DBHost    string
+	DBPort    string
+	DBUser    string
+	DBPass    string
+	DBName    string
 	JWTSecret string
 }
 

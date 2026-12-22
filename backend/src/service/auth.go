@@ -19,9 +19,9 @@ import (
 )
 
 type AuthService struct {
-	userRepo *repository.UserRepository
-	storeRepo *repository.StoreRepository
-	cfg      *config.Config
+	userRepo     *repository.UserRepository
+	storeRepo    *repository.StoreRepository
+	cfg          *config.Config
 	oauth2Config *oauth2.Config
 }
 
@@ -244,7 +244,7 @@ func (s *AuthService) HandleGoogleCallback(code string) (*models.User, string, e
 func (s *AuthService) CreateAdminWithStore(name, email, password, storeName, address, phone, cardColorHex string) (*models.User, *models.Store, error) {
 	// Create admin user
 	adminRoleID := uint(2)
-	
+
 	// Use provided password or generate random one
 	pw := password
 	if pw == "" {

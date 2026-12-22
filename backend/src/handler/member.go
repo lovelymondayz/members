@@ -194,15 +194,15 @@ func (h *MemberHandler) GetMemberCard(c *gin.Context) {
 	}
 
 	cardData := map[string]interface{}{
-		"member_id":    member.MemberID,
-		"member_code":  member.MemberCode,
-		"store_id":     member.StoreID,
-		"tier":         member.Tier,
-		"joined_at":    member.JoinedAt,
-		"qr_data":      member.MemberCode,
-		"name":         member.UserName,
-		"store_name":   member.StoreName,
-		"card_color":   member.StoreCardColor,
+		"member_id":   member.MemberID,
+		"member_code": member.MemberCode,
+		"store_id":    member.StoreID,
+		"tier":        member.Tier,
+		"joined_at":   member.JoinedAt,
+		"qr_data":     member.MemberCode,
+		"name":        member.UserName,
+		"store_name":  member.StoreName,
+		"card_color":  member.StoreCardColor,
 	}
 
 	c.JSON(http.StatusOK, cardData)
