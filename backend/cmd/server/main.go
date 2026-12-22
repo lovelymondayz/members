@@ -46,6 +46,7 @@ func main() {
 	invoiceHandler := handler.NewInvoiceHandler(invoiceRepo, paymentRepo)
 
 	router := gin.Default()
+	router.Use(middleware.RateLimit(100, 1000))
 
 	allowedOrigins := map[string]bool{
 		"https://members.arjism.com": true,
@@ -70,6 +71,7 @@ func main() {
 	router.GET("/health", handler.HealthCheck)
 
 	public := router.Group("/api/v1/auth")
+	public.Use(middleware.AuthRateLimit(5))
 	public.POST("/register", authHandler.Register)
 	public.POST("/login", authHandler.Login)
 	public.GET("/google", authHandler.GoogleLogin)
