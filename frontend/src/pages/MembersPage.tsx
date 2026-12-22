@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
+import { toast } from '../lib/toast'
 
 interface Member {
   member_id: string
@@ -39,7 +40,7 @@ export default function MembersPage() {
       setShowCreate(false)
       qc.invalidateQueries({ queryKey: ['members'] })
     } catch {
-      alert('Failed to create member')
+      toast.error('Failed to create member')
     } finally {
       setSubmitting(false)
     }

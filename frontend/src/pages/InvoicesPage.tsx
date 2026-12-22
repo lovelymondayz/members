@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
+import { toast } from '../lib/toast'
 
 interface Invoice {
   invoice_id: string
@@ -71,7 +72,7 @@ export default function InvoicesPage() {
       setShowCreate(false)
       qc.invalidateQueries({ queryKey: ['invoices'] })
     } catch {
-      alert('Failed to create invoice')
+      toast.error('Failed to create invoice')
     } finally {
       setSubmitting(false)
     }
@@ -85,7 +86,7 @@ export default function InvoicesPage() {
       setPayAmount('')
       qc.invalidateQueries({ queryKey: ['invoices'] })
     } catch {
-      alert('Failed to record payment')
+      toast.error('Failed to record payment')
     }
   }
 

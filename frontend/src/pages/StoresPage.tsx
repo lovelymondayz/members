@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { getStores, updateStore, deleteStore, Store } from '../api/admin'
+import { toast } from '../lib/toast'
 
 export default function StoresPage() {
   const [stores, setStores] = useState<Store[]>([])
@@ -13,7 +14,7 @@ export default function StoresPage() {
     try {
       const data = await getStores()
       setStores(data)
-    } catch { alert('Failed to load stores') }
+    } catch { toast.error('Failed to load stores') }
     finally { setLoading(false) }
   }
 
@@ -24,13 +25,13 @@ export default function StoresPage() {
       await updateStore(editing.store_id, form)
       setEditing(null)
       fetchStores()
-    } catch { alert('Failed to update store') }
+    } catch { toast.error('Failed to update store') }
   }
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this store and all its data (members, invoices)?')) return
     try { await deleteStore(id); fetchStores() }
-    catch { alert('Failed to delete store') }
+    catch { toast.error('Failed to delete store') }
   }
 
   const openEdit = (s: Store) => {

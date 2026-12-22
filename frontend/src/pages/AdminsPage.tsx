@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { getAdmins, createAdmin, updateAdmin, deleteAdmin, AdminUser } from '../api/admin'
+import { toast } from '../lib/toast'
 
 export default function AdminsPage() {
   const [admins, setAdmins] = useState<AdminUser[]>([])
@@ -17,7 +18,7 @@ export default function AdminsPage() {
     try {
       const data = await getAdmins()
       setAdmins(data)
-    } catch { alert('Failed to load admins') }
+    } catch { toast.error('Failed to load admins') }
     finally { setLoading(false) }
   }
 
@@ -28,7 +29,7 @@ export default function AdminsPage() {
       setShowForm(false)
       setForm({ name: '', email: '', password: '', store_name: '', address: '', phone: '', card_color_hex: '#1E40AF' })
       fetchAdmins()
-    } catch { alert('Failed to create admin') }
+    } catch { toast.error('Failed to create admin') }
   }
 
   const handleUpdate = async (e: React.FormEvent) => {
@@ -39,13 +40,13 @@ export default function AdminsPage() {
       setEditing(null)
       setForm({ name: '', email: '', password: '', store_name: '', address: '', phone: '', card_color_hex: '#1E40AF' })
       fetchAdmins()
-    } catch { alert('Failed to update admin') }
+    } catch { toast.error('Failed to update admin') }
   }
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this admin and their store?')) return
     try { await deleteAdmin(id); fetchAdmins() }
-    catch { alert('Failed to delete admin') }
+    catch { toast.error('Failed to delete admin') }
   }
 
   const openEdit = (a: AdminUser) => {

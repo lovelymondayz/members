@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { api } from '../api/client'
+import { toast } from '../lib/toast'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -23,7 +24,7 @@ export default function LoginPage() {
       setAuth(res.data.user, res.data.token)
       navigate('/dashboard', { replace: true })
     } catch {
-      alert('Login failed')
+      toast.error('Login failed')
     } finally {
       setLoading(false)
     }
