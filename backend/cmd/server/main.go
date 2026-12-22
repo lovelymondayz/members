@@ -17,16 +17,8 @@ func main() {
 	cfg := config.Load()
 	config.Connect(cfg)
 
-	config.AutoMigrate(
-		&models.Role{},
-		&models.User{},
-		&models.Store{},
-		&models.Member{},
-		&models.Invoice{},
-		&models.Payment{},
-	)
-	seedRoles()
-	seedDummyData()
+	defer config.DB.Close()
+	config.Migrate()
 
 	middleware.SetJWTSecret(cfg.JWTSecret)
 
@@ -36,10 +28,13 @@ func main() {
 	invoiceRepo := repository.NewInvoiceRepository()
 	paymentRepo := repository.NewPaymentRepository()
 
+	seedRoles(userRepo)
+	seedDummyData(userRepo, storeRepo, memberRepo, invoiceRepo, paymentRepo)
+
 	authSvc := service.NewAuthService(userRepo, storeRepo, cfg)
 
 	authHandler := handler.NewAuthHandler(authSvc)
-	adminHandler := handler.NewAdminHandler(authSvc)
+	adminHandler := handler.NewAdminHandler(authSvc, userRepo, storeRepo)
 	storeHandler := handler.NewStoreHandler(storeRepo)
 	memberHandler := handler.NewMemberHandler(memberRepo)
 	invoiceHandler := handler.NewInvoiceHandler(invoiceRepo, paymentRepo)
@@ -120,22 +115,23 @@ func main() {
 	}
 }
 
-func seedRoles() {
+func seedRoles(users *repository.UserRepository) {
 	roles := []models.Role{
 		{RoleID: 1, Name: "super_admin"},
 		{RoleID: 2, Name: "admin"},
 		{RoleID: 3, Name: "member"},
 	}
 	for _, role := range roles {
-		config.DB.FirstOrCreate(&role, models.Role{RoleID: role.RoleID})
+		if err := users.EnsureRole(role); err != nil {
+			log.Printf("Seed: role %s failed: %v", role.Name, err)
+		}
 	}
 }
 
-func seedDummyData() {
+func seedDummyData(users *repository.UserRepository, stores *repository.StoreRepository, members *repository.MemberRepository, invoices *repository.InvoiceRepository, payments *repository.PaymentRepository) {
 	// Skip if data already exists
-	var count int64
-	config.DB.Model(&models.User{}).Count(&count)
-	if count > 3 {
+	count, err := users.CountAll()
+	if err != nil || count > 3 {
 		log.Println("Seed: data exists, skipping dummy seed")
 		return
 	}
@@ -150,16 +146,16 @@ func seedDummyData() {
 		Password: hashedPass,
 		Name:     "Toko Test Admin",
 	}
-	config.DB.Create(adminUser)
+	_ = users.Create(adminUser)
 	adminStore := &models.Store{
 		AdminID:      adminUser.UserID,
 		Name:         "Toko Test",
 		CardColorHex: "#059669",
 	}
-	config.DB.Create(adminStore)
+	_ = stores.Create(adminStore)
 
 	// ─── Members for admin store ───
-	members := []models.Member{
+	seedMembers := []models.Member{
 		{
 			StoreID:    adminStore.StoreID,
 			MemberCode: "M001",
@@ -176,16 +172,16 @@ func seedDummyData() {
 			Tier:       "premium",
 		},
 	}
-	for i := range members {
-		config.DB.Create(&members[i])
+	for i := range seedMembers {
+		_ = members.Create(&seedMembers[i])
 	}
 
 	// ─── Invoices for first two members ───
 	now := time.Now()
-	invoices := []models.Invoice{
+	seedInvoices := []models.Invoice{
 		{
 			StoreID:       adminStore.StoreID,
-			MemberID:      members[0].MemberID,
+			MemberID:      seedMembers[0].MemberID,
 			InvoiceNumber: "INV-001",
 			Amount:        150000,
 			Description:   "Pembelian paket Gold",
@@ -194,7 +190,7 @@ func seedDummyData() {
 		},
 		{
 			StoreID:       adminStore.StoreID,
-			MemberID:      members[1].MemberID,
+			MemberID:      seedMembers[1].MemberID,
 			InvoiceNumber: "INV-002",
 			Amount:        85000,
 			Description:   "Pembelian paket Silver",
@@ -203,7 +199,7 @@ func seedDummyData() {
 		},
 		{
 			StoreID:       adminStore.StoreID,
-			MemberID:      members[0].MemberID,
+			MemberID:      seedMembers[0].MemberID,
 			InvoiceNumber: "INV-003",
 			Amount:        250000,
 			Description:   "Top up saldo",
@@ -211,13 +207,13 @@ func seedDummyData() {
 			DueDate:       &now,
 		},
 	}
-	for i := range invoices {
-		config.DB.Create(&invoices[i])
+	for i := range seedInvoices {
+		_ = invoices.Create(&seedInvoices[i])
 	}
 
 	// ─── Payment for first invoice ───
-	config.DB.Create(&models.Payment{
-		InvoiceID: invoices[0].InvoiceID,
+	_ = payments.Create(&models.Payment{
+		InvoiceID: seedInvoices[0].InvoiceID,
 		Amount:    150000,
 		Method:    "cash",
 		Reference: "PAY-001",

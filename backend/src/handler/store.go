@@ -5,7 +5,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"github.com/lovelymondayz/members/backend/src/config"
 	"github.com/lovelymondayz/members/backend/src/models"
 	"github.com/lovelymondayz/members/backend/src/repository"
 )
@@ -89,8 +88,8 @@ type CreateStoreRequest struct {
 func (h *StoreHandler) UpdateStore(c *gin.Context) {
 	storeID := c.Param("id")
 
-	var store models.Store
-	if err := config.DB.First(&store, "store_id = ?", storeID).Error; err != nil {
+	store, err := h.repo.FindByID(storeID)
+	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "store not found"})
 		return
 	}
@@ -118,7 +117,7 @@ func (h *StoreHandler) UpdateStore(c *gin.Context) {
 		store.LogoURL = req.LogoURL
 	}
 
-	if err := h.repo.Update(&store); err != nil {
+	if err := h.repo.Update(store); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update store"})
 		return
 	}
@@ -144,17 +143,15 @@ type UpdateStoreRequest struct {
 func (h *StoreHandler) DeleteStore(c *gin.Context) {
 	storeID := c.Param("id")
 
-	// Check store exists
-	var store models.Store
-	if err := config.DB.First(&store, "store_id = ?", storeID).Error; err != nil {
+	if _, err := h.repo.FindByID(storeID); err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "store not found"})
 		return
 	}
 
-	// Delete store (members/invoices have ON DELETE SET NULL or similar)
-	config.DB.Where("store_id = ?", storeID).Delete(&models.Invoice{})
-	config.DB.Where("store_id = ?", storeID).Delete(&models.Member{})
-	config.DB.Delete(&store)
+	if err := h.repo.Delete(storeID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete store"})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "store deleted"})
 }

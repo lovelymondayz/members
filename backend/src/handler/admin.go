@@ -4,17 +4,18 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/lovelymondayz/members/backend/src/config"
-	"github.com/lovelymondayz/members/backend/src/models"
+	"github.com/lovelymondayz/members/backend/src/repository"
 	"github.com/lovelymondayz/members/backend/src/service"
 )
 
 type AdminHandler struct {
 	authService *service.AuthService
+	userRepo    *repository.UserRepository
+	storeRepo   *repository.StoreRepository
 }
 
-func NewAdminHandler(authService *service.AuthService) *AdminHandler {
-	return &AdminHandler{authService: authService}
+func NewAdminHandler(authService *service.AuthService, userRepo *repository.UserRepository, storeRepo *repository.StoreRepository) *AdminHandler {
+	return &AdminHandler{authService: authService, userRepo: userRepo, storeRepo: storeRepo}
 }
 
 type CreateAdminRequest struct {
@@ -82,8 +83,8 @@ func (h *AdminHandler) CreateAdmin(c *gin.Context) {
 func (h *AdminHandler) UpdateAdmin(c *gin.Context) {
 	adminID := c.Param("id")
 
-	var user models.User
-	if err := config.DB.Where("user_id = ?", adminID).First(&user).Error; err != nil {
+	user, err := h.userRepo.FindByID(adminID)
+	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "admin not found"})
 		return
 	}
@@ -101,7 +102,7 @@ func (h *AdminHandler) UpdateAdmin(c *gin.Context) {
 		user.Email = req.Email
 	}
 
-	if err := config.DB.Save(&user).Error; err != nil {
+	if err := h.userRepo.Update(user); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update admin"})
 		return
 	}
@@ -124,8 +125,8 @@ func (h *AdminHandler) UpdateAdmin(c *gin.Context) {
 func (h *AdminHandler) DeleteAdmin(c *gin.Context) {
 	adminID := c.Param("id")
 
-	var user models.User
-	if err := config.DB.Where("user_id = ?", adminID).First(&user).Error; err != nil {
+	user, err := h.userRepo.FindByID(adminID)
+	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "admin not found"})
 		return
 	}
@@ -138,10 +139,16 @@ func (h *AdminHandler) DeleteAdmin(c *gin.Context) {
 	}
 
 	// Delete store first (FK constraint)
-	config.DB.Where("admin_id = ?", adminID).Delete(&models.Store{})
+	if err := h.storeRepo.DeleteByAdminID(adminID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete store"})
+		return
+	}
 
 	// Delete the admin user
-	config.DB.Delete(&user)
+	if err := h.userRepo.Delete(adminID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete admin"})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "admin deleted"})
 }
@@ -153,32 +160,30 @@ func (h *AdminHandler) DeleteAdmin(c *gin.Context) {
 // @Router /admin/admins [get]
 // @Security BearerAuth
 func (h *AdminHandler) GetAdmins(c *gin.Context) {
-	var users []models.User
-	err := config.DB.Where("role_id = ?", 2).Order("created_at DESC").Find(&users).Error
+	users, err := h.userRepo.FindByRole(2)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch admins"})
 		return
 	}
 
-	var result []gin.H
+	result := []gin.H{}
 	for _, u := range users {
-		// Find store for this admin
-		var store models.Store
-		config.DB.Where("admin_id = ?", u.UserID).First(&store)
+		// Find store for this admin (zero value when the admin has none)
+		store, _ := h.storeRepo.FindByAdminID(u.UserID.String())
 
 		result = append(result, gin.H{
-			"user_id":        u.UserID,
-			"name":           u.Name,
-			"email":          u.Email,
-			"role_id":        u.RoleID,
-			"role":           roleName(u.RoleID),
-			"is_active":      u.IsActive,
-			"store_id":       store.StoreID,
-			"store_name":     store.Name,
-			"store_address":  store.Address,
-			"store_phone":    store.Phone,
-			"store_color":    store.CardColorHex,
-			"created_at":     u.CreatedAt,
+			"user_id":       u.UserID,
+			"name":          u.Name,
+			"email":         u.Email,
+			"role_id":       u.RoleID,
+			"role":          roleName(u.RoleID),
+			"is_active":     u.IsActive,
+			"store_id":      store.StoreID,
+			"store_name":    store.Name,
+			"store_address": store.Address,
+			"store_phone":   store.Phone,
+			"store_color":   store.CardColorHex,
+			"created_at":    u.CreatedAt,
 		})
 	}
 	c.JSON(http.StatusOK, result)
@@ -191,13 +196,11 @@ func (h *AdminHandler) GetAdmins(c *gin.Context) {
 // @Router /admin/dashboard [get]
 // @Security BearerAuth
 func (h *AdminHandler) DashboardStats(c *gin.Context) {
-	var totalStores int64
-	var totalMembers int64
-	var totalRevenue float64
-
-	config.DB.Model(&models.Store{}).Count(&totalStores)
-	config.DB.Model(&models.Member{}).Count(&totalMembers)
-	config.DB.Model(&models.Payment{}).Select("COALESCE(SUM(amount), 0)").Scan(&totalRevenue)
+	totalStores, totalMembers, totalRevenue, err := h.storeRepo.Stats()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch stats"})
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"total_stores":  totalStores,
