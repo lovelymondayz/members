@@ -1,7 +1,13 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -110,9 +116,7 @@ func main() {
 
 	addr := ":" + cfg.Port
 	log.Printf("Server starting on %s", addr)
-	if err := router.Run(addr); err != nil {
-		log.Fatalf("Failed to start server: %v", err)
-	}
+	runServer(&http.Server{Addr: addr, Handler: router})
 }
 
 func seedRoles(users *repository.UserRepository) {
@@ -226,4 +230,24 @@ func seedDummyData(users *repository.UserRepository, stores *repository.StoreRep
 	log.Println("  Store Admin: admin@tokotest.id  / admin123")
 	log.Println("  Members: M001 (gold), M002 (silver), M003 (premium)")
 	log.Println("  Invoices: INV-001 (paid), INV-002 (sent), INV-003 (draft)")
+}
+
+// runServer serves until SIGINT/SIGTERM, then shuts down with a 10s timeout.
+func runServer(srv *http.Server) {
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("server: %v", err)
+		}
+	}()
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	log.Println("shutting down server...")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Printf("server shutdown: %v", err)
+	}
 }
