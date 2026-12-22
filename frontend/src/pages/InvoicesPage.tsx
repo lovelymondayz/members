@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import Skeleton from '../components/Skeleton'
 import { api } from '../api/client'
 import { toast } from '../lib/toast'
+import StatusBadge from '../components/StatusBadge'
 
 interface Invoice {
   invoice_id: string
@@ -18,14 +20,6 @@ interface Member {
   member_id: string
   member_code: string
   user_name?: string
-}
-
-const statusColors: Record<string, string> = {
-  draft: 'bg-gray-100 text-gray-700',
-  sent: 'bg-blue-100 text-blue-700',
-  paid: 'bg-green-100 text-green-700',
-  overdue: 'bg-red-100 text-red-700',
-  cancelled: 'bg-gray-100 text-gray-500'
 }
 
 export default function InvoicesPage() {
@@ -90,30 +84,30 @@ export default function InvoicesPage() {
     }
   }
 
-  if (isLoading) return <div className="text-gray-500">Loading invoices...</div>
+  if (isLoading) return <Skeleton className="h-64 w-full" />
 
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Invoices</h1>
+        <h1 className="text-2xl font-semibold text-text">Invoices</h1>
         <button
           onClick={() => setShowCreate(!showCreate)}
-          className="bg-brand-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-brand-700"
+          className="bg-primary hover:bg-primary-hover text-white font-medium rounded-full px-5 py-2.5 text-sm shadow-sm transition-colors duration-fast"
         >
-          + Create Invoice
+          Create invoice
         </button>
       </div>
 
       {showCreate && (
-        <div className="mt-6 bg-white rounded-xl border border-gray-200 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">New Invoice</h2>
+        <div className="mt-6 bg-surface rounded-xl border border-border p-6">
+          <h2 className="text-lg font-semibold text-text mb-4">New Invoice</h2>
           <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Member</label>
+              <label className="block text-sm font-medium text-text mb-1">Member</label>
               <select
                 value={memberID}
                 onChange={(e) => setMemberID(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                className="w-full bg-surface border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary-subtle transition-colors duration-fast"
                 required
               >
                 <option value="">Select member...</option>
@@ -125,47 +119,47 @@ export default function InvoicesPage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Amount (Rp)</label>
+              <label className="block text-sm font-medium text-text mb-1">Amount (Rp)</label>
               <input
                 type="number"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="500000"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                className="w-full bg-surface border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary-subtle transition-colors duration-fast"
                 required
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+              <label className="block text-sm font-medium text-text mb-1">Due Date</label>
               <input
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                className="w-full bg-surface border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary-subtle transition-colors duration-fast"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+              <label className="block text-sm font-medium text-text mb-1">Description</label>
               <input
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Monthly membership fee"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                className="w-full bg-surface border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary-subtle transition-colors duration-fast"
               />
             </div>
             <div className="md:col-span-2 flex gap-3">
               <button
                 type="submit"
                 disabled={submitting}
-                className="bg-brand-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-brand-700 disabled:opacity-50"
+                className="bg-primary hover:bg-primary-hover text-white font-medium rounded-full px-5 py-2.5 text-sm shadow-sm transition-colors duration-fast disabled:opacity-50"
               >
                 {submitting ? 'Creating...' : 'Create Invoice'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
-                className="border border-gray-300 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50"
+                className="border border-border-strong text-text hover:bg-surface-alt rounded-full px-5 py-2.5 text-sm font-medium transition-colors duration-fast"
               >
                 Cancel
               </button>
@@ -174,32 +168,30 @@ export default function InvoicesPage() {
         </div>
       )}
 
-      <div className="mt-6 bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <div className="mt-6 bg-surface rounded-xl border border-border overflow-hidden">
         <table className="w-full">
-          <thead className="bg-gray-50 border-b border-gray-200">
+          <thead className="bg-surface-alt border-b border-border">
             <tr>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Invoice #</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Member</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Amount</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Status</th>
-              <th className="hidden md:table-cell text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Due Date</th>
-              <th className="text-left px-6 py-3 text-xs font-medium text-gray-500 uppercase">Actions</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-text-muted">Invoice #</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-text-muted">Member</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-text-muted">Amount</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-text-muted">Status</th>
+              <th className="hidden md:table-cell text-left px-6 py-3 text-xs font-medium text-text-muted">Due Date</th>
+              <th className="text-left px-6 py-3 text-xs font-medium text-text-muted">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200">
+          <tbody className="divide-y divide-border">
             {invoices?.map((inv) => (
-              <tr key={inv.invoice_id} className="hover:bg-gray-50">
-                <td className="px-6 py-4 text-sm font-mono text-gray-600">{inv.invoice_number}</td>
-                <td className="px-6 py-4 text-sm font-medium text-gray-900">
+              <tr key={inv.invoice_id} className="hover:bg-surface-alt">
+                <td className="px-6 py-4 text-sm font-mono text-text-muted">{inv.invoice_number}</td>
+                <td className="px-6 py-4 text-sm font-medium text-text">
                   {inv.member_name || inv.member_code || '—'}
                 </td>
-                <td className="px-6 py-4 text-sm text-gray-900">Rp {inv.amount.toLocaleString('id-ID')}</td>
+                <td className="px-6 py-4 text-sm text-text">Rp {inv.amount.toLocaleString('id-ID')}</td>
                 <td className="px-6 py-4">
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${statusColors[inv.status]}`}>
-                    {inv.status}
-                  </span>
+                  <StatusBadge status={inv.status} />
                 </td>
-                <td className="hidden md:table-cell px-6 py-4 text-sm text-gray-500">
+                <td className="hidden md:table-cell px-6 py-4 text-sm text-text-muted">
                   {inv.due_date ? new Date(inv.due_date).toLocaleDateString('id-ID') : '—'}
                 </td>
                 <td className="px-6 py-4">
@@ -212,17 +204,17 @@ export default function InvoicesPage() {
                             value={payAmount}
                             onChange={(e) => setPayAmount(e.target.value)}
                             placeholder="Amount"
-                            className="w-24 px-2 py-1 border border-gray-300 rounded text-xs"
+                            className="w-24 px-2 py-1 border border-border-strong rounded text-xs"
                           />
                           <button
                             onClick={() => handlePay(inv.invoice_id)}
-                            className="text-green-600 hover:text-green-700 text-xs font-medium"
+                            className="text-success hover:text-success text-xs font-medium"
                           >
                             Confirm
                           </button>
                           <button
                             onClick={() => { setPayingID(null); setPayAmount('') }}
-                            className="text-gray-400 hover:text-gray-600 text-xs"
+                            className="text-text-subtle hover:text-text text-xs"
                           >
                             ✕
                           </button>
@@ -230,7 +222,7 @@ export default function InvoicesPage() {
                       ) : (
                         <button
                           onClick={() => { setPayingID(inv.invoice_id); setPayAmount(String(inv.amount)) }}
-                          className="text-green-600 hover:text-green-700 text-sm font-medium"
+                          className="text-success hover:text-success text-sm font-medium"
                         >
                           Record Payment
                         </button>
@@ -242,7 +234,7 @@ export default function InvoicesPage() {
             ))}
             {(!invoices || invoices.length === 0) && (
               <tr>
-                <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
+                <td colSpan={6} className="px-6 py-12 text-center text-text-muted">
                   No invoices yet. Create your first invoice to get started.
                 </td>
               </tr>

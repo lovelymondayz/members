@@ -1,6 +1,6 @@
 import { Outlet, Navigate } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
-import Sidebar from '../components/Sidebar'
+import TopNav from '../components/TopNav'
 
 export default function MainLayout() {
   const { isAuthenticated } = useAuthStore()
@@ -8,9 +8,9 @@ export default function MainLayout() {
   if (!isAuthenticated) return <Navigate to="/login" replace />
 
   return (
-    <div className="flex min-h-screen">
-      <Sidebar />
-      <main className="flex-1 p-6 lg:p-8">
+    <div className="min-h-screen">
+      <TopNav />
+      <main className="mx-auto max-w-6xl px-4 py-8 md:px-8">
         <Outlet />
       </main>
     </div>
