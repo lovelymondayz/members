@@ -15,7 +15,7 @@ services:
       POSTGRES_PASSWORD: members_secret
       POSTGRES_DB: members
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5435:5432"
     volumes:
       - members_pgdata:/var/lib/postgresql/data
     healthcheck:
