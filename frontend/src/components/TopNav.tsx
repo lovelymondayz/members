@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom'
 import { CreditCard, FileText, LayoutDashboard, LogOut, Shield, Store, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAuthStore } from '../store/authStore'
+import Mark from './Mark'
 
 type Role = 'super_admin' | 'admin' | 'member'
 
@@ -30,48 +31,47 @@ export default function TopNav() {
     window.location.href = '/login'
   }
 
+  const items = navItems.filter((item) => user && item.roles.includes(user.role))
+
   return (
-    <header className="border-b border-border bg-surface">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 md:px-8">
-        <span className="text-lg font-semibold text-text">Members</span>
-        <div className="flex items-center gap-4">
-          <div className="hidden text-right sm:block">
-            <p className="text-sm font-medium text-text">{user?.name}</p>
-            <p className="text-xs capitalize text-text-muted">{user?.role?.replace('_', ' ')}</p>
-          </div>
-          <button
-            onClick={handleLogout}
-            className="inline-flex items-center gap-2 rounded-full border border-border-strong px-4 py-2 text-sm font-medium text-text transition-colors duration-fast hover:bg-surface-alt"
-          >
-            <LogOut size={16} strokeWidth={1.5} aria-hidden="true" />
-            Sign out
-          </button>
-        </div>
-      </div>
-      <nav aria-label="Main" className="mx-auto max-w-6xl overflow-x-auto px-4 md:px-8">
-        <ul className="flex gap-1">
-          {navItems
-            .filter((item) => user && item.roles.includes(user.role))
-            .map(({ to, label, icon: Icon }) => (
-              <li key={to}>
+    <header className="no-print border-b border-border bg-surface">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 px-4 md:px-8">
+        <span className="flex items-center gap-2 py-3 text-lg font-semibold text-primary">
+          <Mark />
+          Members
+        </span>
+
+        <nav aria-label="Main" className="order-last basis-full border-t border-border md:order-none md:basis-auto md:border-0">
+          <ul className="flex">
+            {items.map(({ to, label, icon: Icon }) => (
+              <li key={to} className="flex-1">
                 <NavLink
                   to={to}
-                  end={to === '/dashboard'}
+                  end
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors duration-fast ${
+                    `flex min-h-14 flex-col items-center justify-center gap-1 whitespace-nowrap border-b-2 px-1 text-xs transition-colors duration-fast md:min-h-16 md:px-3 md:text-sm ${
                       isActive
-                        ? 'border-primary text-primary'
+                        ? 'border-primary font-semibold text-primary'
                         : 'border-transparent text-text-muted hover:text-text'
                     }`
                   }
                 >
-                  <Icon size={20} strokeWidth={1.5} aria-hidden="true" />
+                  <Icon size={20} strokeWidth={1.5} className="md:hidden" aria-hidden="true" />
                   {label}
                 </NavLink>
               </li>
             ))}
-        </ul>
-      </nav>
+          </ul>
+        </nav>
+
+        <div className="flex items-center gap-2">
+          <p className="hidden max-w-48 truncate text-sm text-text-muted lg:block">{user?.name}</p>
+          <button type="button" onClick={handleLogout} className="btn btn-quiet -mr-3">
+            <LogOut size={20} strokeWidth={1.5} aria-hidden="true" />
+            Sign out
+          </button>
+        </div>
+      </div>
     </header>
   )
 }

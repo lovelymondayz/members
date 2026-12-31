@@ -1,90 +1,72 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
 import { api } from '../api/client'
-import { toast } from '../lib/toast'
 import MemberCard from '../components/MemberCard'
+import Mark from '../components/Mark'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
   const { setAuth, isAuthenticated } = useAuthStore()
   const navigate = useNavigate()
 
-  // Redirect if already logged in
-  if (isAuthenticated) {
-    navigate('/dashboard', { replace: true })
-  }
+  if (isAuthenticated) return <Navigate to="/dashboard" replace />
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
+    setError('')
     try {
       const res = await api.post('/auth/login', { email, password })
       setAuth(res.data.user, res.data.token)
       navigate('/dashboard', { replace: true })
     } catch {
-      toast.error('Sign in failed. Check your email and password.')
+      setError('Sign in failed. Check your email and password, then try again.')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <main className="grid min-h-screen md:grid-cols-2">
-      <section className="flex items-center justify-center px-4 py-12 md:px-8">
-        <div className="w-full max-w-sm">
-          <h1 className="text-3xl font-semibold text-text">Sign in to Members</h1>
-          <p className="mt-2 text-text-muted">Manage your store's members and invoices.</p>
-
-          <form onSubmit={handleLogin} className="mt-8 space-y-4">
-            <div>
-              <label htmlFor="email" className="mb-1 block text-sm font-medium text-text">Email</label>
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="email@example.com"
-                className="w-full rounded-lg border border-border bg-surface px-4 py-2.5 text-sm text-text transition-colors duration-fast placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary-subtle"
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor="password" className="mb-1 block text-sm font-medium text-text">Password</label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-lg border border-border bg-surface px-4 py-2.5 text-sm text-text transition-colors duration-fast placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary-subtle"
-                required
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors duration-fast hover:bg-primary-hover disabled:opacity-50"
-            >
-              {loading ? 'Signing in…' : 'Sign in'}
-            </button>
-          </form>
+    <main className="flex min-h-screen flex-col bg-primary md:grid md:grid-cols-2">
+      <section className="px-4 pt-8 text-white md:flex md:flex-col md:justify-center md:px-8 md:py-12">
+        <div className="mx-auto w-full max-w-md">
+          <p className="flex items-center gap-2 text-lg font-semibold">
+            <Mark />
+            Members
+          </p>
+          <p className="mt-6 text-2xl font-semibold md:text-4xl">Membership cards and invoices for your store.</p>
+          {/* On a phone the card sits tucked behind the form, like in a sleeve. */}
+          <div className="mt-6 h-24 overflow-hidden md:mt-12 md:h-auto" aria-hidden="true">
+            <MemberCard storeName="Your store" holderName="Member name" memberCode="M001" tier="Standard" color="#E6EFF2" />
+          </div>
         </div>
       </section>
 
-      <section className="hidden items-center justify-center bg-surface-alt px-8 md:flex" aria-hidden="true">
+      <section className="flex flex-1 justify-center bg-bg px-4 py-8 md:items-center md:px-8">
         <div className="w-full max-w-sm">
-          <MemberCard
-            storeName="Your Store"
-            holderName="Member Name"
-            memberCode="M001"
-            tier="standard"
-            color="#4F46E5"
-          />
-          <p className="mt-4 text-sm text-text-muted">Every store issues cards in its own color. This is a sample layout.</p>
+          <h1 className="text-3xl font-semibold text-text">Sign in</h1>
+          <p className="mt-2 text-text-muted">Use the email your account was created with.</p>
+
+          <form onSubmit={handleLogin} className="mt-6 space-y-4">
+            {error && (
+              <p role="alert" className="rounded-md border border-danger bg-danger-subtle px-4 py-3 text-sm text-text">{error}</p>
+            )}
+            <div>
+              <label htmlFor="email" className="mb-1 block text-sm font-semibold">Email</label>
+              <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field" required />
+            </div>
+            <div>
+              <label htmlFor="password" className="mb-1 block text-sm font-semibold">Password</label>
+              <input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" required />
+            </div>
+            <button type="submit" disabled={loading} className="btn btn-primary w-full">
+              {loading ? 'Signing in…' : 'Sign in'}
+            </button>
+          </form>
         </div>
       </section>
     </main>

@@ -1,153 +1,174 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
 import { api } from '../api/client'
 import { getAdmins } from '../api/admin'
+import type { AdminUser } from '../api/admin'
 import { useAuthStore } from '../store/authStore'
-import StatusBadge from '../components/StatusBadge'
+import { byDueDate, daysLate, invoiceHolder, isUnpaid, rupiah } from '../lib/format'
+import type { Invoice } from '../lib/format'
+import CardShell, { CardChip } from '../components/CardShell'
+import DueDate from '../components/DueDate'
+import LoadError from '../components/LoadError'
 import Skeleton from '../components/Skeleton'
-
-interface Invoice {
-  invoice_id: string
-  invoice_number: string
-  amount: number
-  status: 'draft' | 'sent' | 'paid' | 'overdue' | 'cancelled'
-  due_date?: string
-  member_code?: string
-  member_name?: string
-}
 
 interface PlatformStats {
   total_stores: number
   total_members: number
   total_revenue: number
-  total_admins: number
+  admins: AdminUser[]
 }
 
-const rupiah = (n: number) => `Rp ${n.toLocaleString('id-ID')}`
-
-function Summary({ items }: { items: { label: string; value: string }[] }) {
-  return (
-    <dl className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface md:grid-cols-4 md:divide-y-0">
-      {items.map((item) => (
-        <div key={item.label} className="p-6">
-          <dt className="text-sm text-text-muted">{item.label}</dt>
-          <dd className="mt-1 text-2xl font-semibold text-text">{item.value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
+interface Member {
+  member_id: string
+  member_code: string
+  user_name?: string
+  tier: string
+  store_card_color?: string
 }
 
-function SuperAdminDashboard() {
-  const { data, isLoading } = useQuery({
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+/** Platform owner: which stores exist, who runs them, and what has been paid. */
+function PlatformDashboard() {
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform-stats'],
     queryFn: async (): Promise<PlatformStats> => {
       const res = await api.get('/admin/dashboard')
       const admins = await getAdmins()
-      return { ...res.data, total_admins: admins.length }
+      return { ...res.data, admins }
     },
   })
 
-  if (isLoading || !data) return <Skeleton className="h-28 w-full" />
+  if (isLoading) return <Skeleton className="h-64 w-full" label="Loading the dashboard" />
+  if (error || !data) return <><h1 className="text-3xl font-semibold">Dashboard</h1><LoadError what="the dashboard" error={error} onRetry={refetch} /></>
 
   return (
     <>
-      <Summary
-        items={[
-          { label: 'Stores', value: String(data.total_stores) },
-          { label: 'Store admins', value: String(data.total_admins) },
-          { label: 'Members', value: String(data.total_members) },
-          { label: 'Revenue received', value: rupiah(data.total_revenue) },
-        ]}
-      />
-      <div className="mt-8 flex flex-wrap gap-3">
-        <Link to="/admins" className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors duration-fast hover:bg-primary-hover">
-          Manage admins
-        </Link>
-        <Link to="/stores" className="inline-flex items-center gap-2 rounded-full border border-border-strong px-5 py-2.5 text-sm font-medium text-text transition-colors duration-fast hover:bg-surface-alt">
-          Manage stores
-        </Link>
+      <h1 className="text-3xl font-semibold text-text md:text-4xl">
+        {plural(data.total_members, 'member')} in {plural(data.total_stores, 'store')}
+      </h1>
+      <p className="mt-2 text-text-muted">
+        {rupiah(data.total_revenue)} received in payments. {plural(data.admins.length, 'store admin')}.
+      </p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link to="/admins" className="btn btn-primary">Manage admins</Link>
+        <Link to="/stores" className="btn btn-outline">Manage stores</Link>
       </div>
+
+      <section className="mt-12" aria-labelledby="rack-heading">
+        <h2 id="rack-heading" className="text-xl font-semibold text-text">Cards in circulation</h2>
+        {data.admins.length === 0 ? (
+          <p className="mt-2 text-text-muted">No stores yet. Add an admin to create their store and its card.</p>
+        ) : (
+          <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {data.admins.map((a) => (
+              <li key={a.user_id}>
+                <CardShell
+                  color={a.store_color}
+                  face={<p className="break-words text-xl font-semibold">{a.store_name || 'No store'}</p>}
+                  panel={
+                    <>
+                      <p className="break-words text-sm font-semibold">{a.name}</p>
+                      <p className="break-all text-sm text-text-muted">{a.email}</p>
+                    </>
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   )
 }
 
-function InvoiceDashboard({ isMember }: { isMember: boolean }) {
-  const { data: invoices, isLoading } = useQuery({
+/** Store: the money still out, and whom to ask first. */
+function StoreDashboard({ isMember }: { isMember: boolean }) {
+  const { data: invoices, isLoading, error, refetch } = useQuery({
     queryKey: ['invoices'],
     queryFn: async () => (await api.get('/invoices')).data as Invoice[],
   })
   const { data: members } = useQuery({
     queryKey: ['members'],
-    queryFn: async () => (await api.get('/members')).data as unknown[],
+    queryFn: async () => (await api.get('/members')).data as Member[],
     enabled: !isMember,
   })
 
-  if (isLoading || !invoices) return <Skeleton className="h-28 w-full" />
+  if (isLoading) return <Skeleton className="h-64 w-full" label="Loading the dashboard" />
+  if (error || !invoices) return <><h1 className="text-3xl font-semibold">Dashboard</h1><LoadError what="invoices" error={error} onRetry={refetch} /></>
 
-  const overdue = invoices.filter((i) => i.status === 'overdue')
-  const outstanding = invoices
-    .filter((i) => i.status === 'sent' || i.status === 'overdue')
-    .reduce((sum, i) => sum + i.amount, 0)
-  const paid = invoices.filter((i) => i.status === 'paid').reduce((sum, i) => sum + i.amount, 0)
-
-  const summary = [
-    ...(isMember ? [] : [{ label: 'Members', value: String(members?.length ?? 0) }]),
-    { label: 'Outstanding', value: rupiah(outstanding) },
-    { label: 'Overdue invoices', value: String(overdue.length) },
-    { label: 'Paid invoices', value: rupiah(paid) },
-  ]
+  const unpaid = invoices.filter(isUnpaid).sort(byDueDate)
+  const late = unpaid.filter((i) => daysLate(i) > 0)
+  const sum = (list: Invoice[]) => list.reduce((total, i) => total + i.amount, 0)
+  const paid = invoices.filter((i) => i.status === 'paid')
 
   return (
     <>
-      <Summary items={summary} />
-      <section className="mt-8" aria-labelledby="attention-heading">
-        <h2 id="attention-heading" className="text-xl font-semibold text-text">Needs attention</h2>
-        <div className="mt-4 overflow-hidden rounded-xl border border-border bg-surface">
-          {overdue.length === 0 ? (
-            <p className="px-6 py-10 text-center text-sm text-text-muted">
-              No overdue invoices. Invoices past their due date will appear here.
-            </p>
+      <h1 className="text-3xl font-semibold text-text md:text-4xl">
+        {unpaid.length === 0 ? 'Nothing to collect' : <><span className="tabular-nums">{rupiah(sum(unpaid))}</span> to collect</>}
+      </h1>
+      <p className="mt-2 text-text-muted">
+        {unpaid.length === 0
+          ? 'Every invoice is paid or cancelled.'
+          : `${plural(unpaid.length, 'unpaid invoice')}, ${late.length === 0 ? 'none past due' : `${late.length} past due`}.`}{' '}
+        {rupiah(sum(paid))} paid so far.
+      </p>
+
+      <div className="mt-8 grid gap-12 lg:grid-cols-3">
+        <section className="lg:col-span-2" aria-labelledby="collect-heading">
+          <h2 id="collect-heading" className="text-xl font-semibold text-text">Collect first</h2>
+          {unpaid.length === 0 ? (
+            <p className="panel mt-4 p-6 text-text-muted">New invoices show up here, earliest due date first.</p>
           ) : (
-            <ul className="divide-y divide-border">
-              {overdue.slice(0, 5).map((inv) => (
-                <li key={inv.invoice_id} className="flex items-center justify-between gap-4 px-6 py-4">
-                  <div>
-                    <p className="text-sm font-medium text-text">{inv.invoice_number}</p>
-                    <p className="text-sm text-text-muted">{inv.member_name || inv.member_code || 'Unassigned member'}</p>
+            <ul className="panel mt-4 divide-y divide-border">
+              {unpaid.slice(0, 5).map((inv) => (
+                <li key={inv.invoice_id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-4 md:px-6">
+                  <div className="min-w-0 flex-1 basis-40">
+                    <p className="break-words font-semibold text-text">{invoiceHolder(inv)}</p>
+                    <p className="break-words text-sm text-text-muted">{inv.invoice_number}</p>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <span className="text-sm text-text">{rupiah(inv.amount)}</span>
-                    <StatusBadge status={inv.status} />
+                  <div className="md:text-right">
+                    <p className="font-semibold tabular-nums text-text">{rupiah(inv.amount)}</p>
+                    <DueDate invoice={inv} />
                   </div>
                 </li>
               ))}
             </ul>
           )}
-        </div>
-        <Link
-          to={isMember ? '/my-invoices' : '/invoices'}
-          className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary transition-colors duration-fast hover:text-primary-hover"
-        >
-          View all invoices
-          <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
-        </Link>
-      </section>
+          <Link to={isMember ? '/my-invoices' : '/invoices'} className="btn btn-outline mt-4">All invoices</Link>
+        </section>
+
+        {!isMember && (
+          <section aria-labelledby="members-heading">
+            <h2 id="members-heading" className="text-xl font-semibold text-text">
+              {members ? plural(members.length, 'member') : 'Members'}
+            </h2>
+            <ul className="mt-4">
+              {members?.slice(-5).reverse().map((m) => (
+                <li key={m.member_id}>
+                  <Link
+                    to={`/members/${m.member_id}/card`}
+                    className="-mx-2 flex min-h-14 items-center gap-3 rounded-md px-2 py-2 transition-colors duration-fast hover:bg-surface-alt"
+                  >
+                    <CardChip color={m.store_card_color} />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-text">{m.user_name || m.member_code}</span>
+                      <span className="block truncate text-sm capitalize text-text-muted">{m.tier}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link to="/members" className="btn btn-outline mt-4">All members</Link>
+          </section>
+        )}
+      </div>
     </>
   )
 }
 
 export default function DashboardPage() {
   const { user } = useAuthStore()
-
-  return (
-    <div>
-      <h1 className="text-3xl font-semibold text-text">Dashboard</h1>
-      <p className="mt-1 text-text-muted">Signed in as {user?.name}</p>
-      <div className="mt-8">
-        {user?.role === 'super_admin' ? <SuperAdminDashboard /> : <InvoiceDashboard isMember={user?.role === 'member'} />}
-      </div>
-    </div>
-  )
+  if (user?.role === 'super_admin') return <PlatformDashboard />
+  return <StoreDashboard isMember={user?.role === 'member'} />
 }

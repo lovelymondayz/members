@@ -12,9 +12,69 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    * {
+    *,
+    *::before,
+    *::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-primary {
+    @apply bg-primary text-white hover:bg-primary-hover active:bg-primary-active;
+  }
+
+  .btn-outline {
+    @apply border border-border-strong bg-surface text-text hover:bg-surface-alt active:bg-border;
+  }
+
+  .btn-quiet {
+    @apply px-3 text-text hover:bg-surface-alt active:bg-border;
+  }
+
+  .field {
+    @apply min-h-11 w-full rounded-md border border-border-strong bg-surface px-3 py-2.5 text-base text-text transition-colors duration-fast placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary md:text-sm;
+  }
+
+  .panel {
+    @apply rounded-xl border border-border bg-surface;
+  }
+}
+
+/* The card prints at its real size, in colour. Lists print without controls. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: none;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-area {
+    max-width: none;
+    padding: 0;
+  }
+
+  .print-card {
+    width: 85.6mm;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    animation: none;
+  }
+
+  li {
+    break-inside: avoid;
   }
 }

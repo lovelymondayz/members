@@ -1,169 +1,171 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getAdmins, createAdmin, updateAdmin, deleteAdmin, AdminUser } from '../api/admin'
+import { CardChip } from '../components/CardShell'
+import LoadError from '../components/LoadError'
+import MemberCard from '../components/MemberCard'
+import Skeleton from '../components/Skeleton'
+import StoreFields from '../components/StoreFields'
+import type { StoreValues } from '../components/StoreFields'
 import { toast } from '../lib/toast'
+
+const EMPTY_ADMIN = { name: '', email: '', password: '' }
+const EMPTY_STORE: StoreValues = { name: '', address: '', phone: '', card_color_hex: '#1E40AF' }
 
 export default function AdminsPage() {
   const [admins, setAdmins] = useState<AdminUser[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<unknown>(null)
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<AdminUser | null>(null)
-  const [form, setForm] = useState({
-    name: '', email: '', password: '',
-    store_name: '', address: '', phone: '', card_color_hex: '#1E40AF',
-  })
+  const [admin, setAdmin] = useState(EMPTY_ADMIN)
+  const [store, setStore] = useState(EMPTY_STORE)
+  const formHeading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => { fetchAdmins() }, [])
+  // The form opens above the list, so take the reader there.
+  useEffect(() => { if (editing) formHeading.current?.focus() }, [editing])
 
   const fetchAdmins = async () => {
     try {
-      const data = await getAdmins()
-      setAdmins(data)
-    } catch { toast.error('Failed to load admins') }
+      setAdmins(await getAdmins())
+      setError(null)
+    } catch (err) { setError(err) }
     finally { setLoading(false) }
+  }
+
+  const closeForm = () => {
+    setShowForm(false)
+    setEditing(null)
+    setAdmin(EMPTY_ADMIN)
+    setStore(EMPTY_STORE)
   }
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
-      await createAdmin(form)
-      setShowForm(false)
-      setForm({ name: '', email: '', password: '', store_name: '', address: '', phone: '', card_color_hex: '#1E40AF' })
+      await createAdmin({ ...admin, store_name: store.name, address: store.address, phone: store.phone, card_color_hex: store.card_color_hex })
+      toast.success(`${admin.name} added`)
+      closeForm()
       fetchAdmins()
-    } catch { toast.error('Failed to create admin') }
+    } catch { toast.error("Couldn't add the admin. Check that the email isn't already in use.") }
   }
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!editing) return
     try {
-      await updateAdmin(editing.user_id, { name: form.name, email: form.email })
-      setEditing(null)
-      setForm({ name: '', email: '', password: '', store_name: '', address: '', phone: '', card_color_hex: '#1E40AF' })
+      await updateAdmin(editing.user_id, { name: admin.name, email: admin.email })
+      toast.success(`${admin.name} saved`)
+      closeForm()
       fetchAdmins()
-    } catch { toast.error('Failed to update admin') }
+    } catch { toast.error("Couldn't save the admin. Try again.") }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this admin and their store?')) return
-    try { await deleteAdmin(id); fetchAdmins() }
-    catch { toast.error('Failed to delete admin') }
+  const handleDelete = async (a: AdminUser) => {
+    if (!confirm(`Delete ${a.name} and their store, with its members and invoices? This can't be undone.`)) return
+    try { await deleteAdmin(a.user_id); toast.success(`${a.name} deleted`); fetchAdmins() }
+    catch { toast.error("Couldn't delete the admin. Try again.") }
   }
 
   const openEdit = (a: AdminUser) => {
     setEditing(a)
-    setForm({ name: a.name, email: a.email, password: '', store_name: a.store_name, address: a.store_address, phone: a.store_phone, card_color_hex: a.store_color })
+    setAdmin({ name: a.name, email: a.email, password: '' })
     setShowForm(false)
   }
 
-  if (loading) return <div className="p-6 text-text-muted">Loading...</div>
+  if (loading) return <Skeleton className="h-64 w-full" label="Loading admins" />
+
+  const open = showForm || editing !== null
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-text">Store Admins</h1>
-        <button
-          onClick={() => { setEditing(null); setShowForm(!showForm); setForm({ name: '', email: '', password: '', store_name: '', address: '', phone: '', card_color_hex: '#1E40AF' }) }}
-          className="bg-primary hover:bg-primary-hover text-white font-medium rounded-full px-5 py-2.5 text-sm shadow-sm transition-colors duration-fast"
-        >
-          {showForm ? 'Cancel' : '+ Add Admin'}
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-semibold text-text">Store admins</h1>
+        <button type="button" onClick={() => { const next = !open; closeForm(); setShowForm(next) }} aria-expanded={open} className="btn btn-primary">
+          {open ? 'Close form' : 'Add admin'}
         </button>
       </div>
 
-      {/* Create / Edit Form */}
-      {(showForm || editing) && (
-        <form onSubmit={editing ? handleUpdate : handleCreate} className="bg-surface rounded-xl shadow-sm border p-6 space-y-4">
-          <h3 className="font-semibold">{editing ? 'Edit Admin' : 'Create New Admin'}</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {error ? <LoadError what="admins" error={error} onRetry={fetchAdmins} /> : null}
+
+      {open && (
+        <form onSubmit={editing ? handleUpdate : handleCreate} className={`panel mt-6 grid gap-8 p-4 md:p-6 ${editing ? 'max-w-lg' : 'md:grid-cols-2'}`}>
+          <div className="space-y-4">
+            <h2 ref={formHeading} tabIndex={-1} className="break-words text-xl font-semibold text-text">
+              {editing ? `Edit ${editing.name}` : 'New admin and store'}
+            </h2>
             <div>
-              <label className="block text-sm font-medium text-text mb-1">Admin Name *</label>
-              <input type="text" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
-                className="w-full bg-surface border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary-subtle transition-colors duration-fast" required />
+              <label htmlFor="admin-name" className="mb-1 block text-sm font-semibold">Admin name</label>
+              <input id="admin-name" type="text" value={admin.name} onChange={(e) => setAdmin({ ...admin, name: e.target.value })} className="field" autoComplete="off" required />
             </div>
             <div>
-              <label className="block text-sm font-medium text-text mb-1">Email *</label>
-              <input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })}
-                className="w-full bg-surface border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary-subtle transition-colors duration-fast" required />
+              <label htmlFor="admin-email" className="mb-1 block text-sm font-semibold">Email</label>
+              <input id="admin-email" type="email" value={admin.email} onChange={(e) => setAdmin({ ...admin, email: e.target.value })} className="field" autoComplete="off" required />
             </div>
             {!editing && (
               <div>
-                <label className="block text-sm font-medium text-text mb-1">Password <span className="text-text-subtle">(optional, random if empty)</span></label>
-                <input type="text" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })}
-                  className="w-full bg-surface border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary-subtle transition-colors duration-fast" placeholder="Random if empty" />
+                <label htmlFor="admin-password" className="mb-1 block text-sm font-semibold">Password (optional)</label>
+                <input id="admin-password" type="text" value={admin.password} onChange={(e) => setAdmin({ ...admin, password: e.target.value })} className="field" autoComplete="off" aria-describedby="admin-password-hint" />
+                <p id="admin-password-hint" className="mt-1 text-sm text-text-muted">
+                  Set one and pass it on. If you leave this empty, a random password is set that nobody gets to see.
+                </p>
               </div>
             )}
-            <div>
-              <label className="block text-sm font-medium text-text mb-1">Store Name</label>
-              <input type="text" value={form.store_name} onChange={e => setForm({ ...form, store_name: e.target.value })}
-                className="w-full bg-surface border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary-subtle transition-colors duration-fast" placeholder="Auto-generated" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text mb-1">Address</label>
-              <input type="text" value={form.address} onChange={e => setForm({ ...form, address: e.target.value })}
-                className="w-full bg-surface border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary-subtle transition-colors duration-fast" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text mb-1">Phone</label>
-              <input type="text" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })}
-                className="w-full bg-surface border border-border rounded-lg px-4 py-2.5 text-sm text-text placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary-subtle transition-colors duration-fast" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-text mb-1">Card Color</label>
-              <input type="color" value={form.card_color_hex} onChange={e => setForm({ ...form, card_color_hex: e.target.value })}
-                className="w-full h-10 bg-surface border border-border rounded-lg px-2 py-1 cursor-pointer" />
+            {editing ? (
+              <p className="text-sm text-text-muted">
+                To change the store's name, address or card, go to <Link to="/stores" className="font-semibold text-primary underline">Stores</Link>.
+              </p>
+            ) : (
+              <StoreFields values={store} onChange={setStore} nameHint="Left empty, the store is named after the admin." />
+            )}
+            <div className="flex flex-wrap gap-3">
+              <button type="submit" className="btn btn-primary">{editing ? 'Save admin' : 'Add admin'}</button>
+              <button type="button" onClick={closeForm} className="btn btn-outline">Cancel</button>
             </div>
           </div>
-          <div className="flex gap-2">
-            <button type="submit" className="bg-primary hover:bg-primary-hover text-white font-medium rounded-full px-5 py-2.5 text-sm shadow-sm transition-colors duration-fast">
-              {editing ? 'Update' : 'Create'}
-            </button>
-            <button type="button" onClick={() => { setEditing(null); setShowForm(false) }}
-              className="px-6 py-2 border border-border-strong rounded-lg hover:bg-surface-alt text-sm">
-              Cancel
-            </button>
-          </div>
+          {!editing && (
+            <div className="w-full max-w-md self-center" aria-hidden="true">
+              <MemberCard
+                storeName={store.name || (admin.name ? `${admin.name}'s Store` : 'Store name')}
+                holderName="Member name"
+                memberCode="M001"
+                tier="Standard"
+                color={store.card_color_hex}
+              />
+            </div>
+          )}
         </form>
       )}
 
-      {/* Admins Table */}
-      <div className="bg-surface rounded-xl shadow-sm border overflow-hidden">
-        {admins.length === 0 ? (
-          <div className="p-8 text-center text-text-subtle">No admins yet. Create one above.</div>
-        ) : (
-          <table className="w-full">
-            <thead className="bg-surface-alt">
-              <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-text-muted uppercase">Admin</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-text-muted uppercase">Store</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-text-muted uppercase">Address</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-text-muted uppercase">Phone</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-text-muted uppercase">Color</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold text-text-muted uppercase">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {admins.map(a => (
-                <tr key={a.user_id} className="hover:bg-surface-alt">
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-text">{a.name}</div>
-                    <div className="text-sm text-text-muted">{a.email}</div>
-                  </td>
-                  <td className="px-4 py-3 text-text">{a.store_name || '—'}</td>
-                  <td className="px-4 py-3 text-text-muted text-sm">{a.store_address || '—'}</td>
-                  <td className="px-4 py-3 text-text-muted text-sm">{a.store_phone || '—'}</td>
-                  <td className="px-4 py-3">
-                    <span className="inline-block w-5 h-5 rounded-full border" style={{ backgroundColor: a.store_color || '#1E40AF' }} />
-                    <span className="ml-1 text-xs text-text-muted">{a.store_color || ''}</span>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button onClick={() => openEdit(a)} className="text-primary hover:text-primary-hover text-sm font-medium mr-3">Edit</button>
-                    <button onClick={() => handleDelete(a.user_id)} className="text-danger hover:text-text text-sm font-medium">Delete</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-    </div>
+      {!error && admins.length === 0 && (
+        <p className="panel mt-6 p-6 text-text-muted">No admins yet. Adding one also creates their store.</p>
+      )}
+
+      {admins.length > 0 && (
+        <ul className="panel mt-6 divide-y divide-border">
+          {admins.map((a) => (
+            <li key={a.user_id} className="flex flex-col gap-4 px-4 py-4 md:flex-row md:items-center md:gap-6 md:px-6">
+              <div className="min-w-0 md:flex-1">
+                <p className="break-words font-semibold text-text">{a.name}</p>
+                <p className="break-all text-sm text-text-muted">{a.email}</p>
+              </div>
+              <div className="flex min-w-0 items-start gap-3 md:flex-1">
+                <CardChip color={a.store_color} />
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-semibold text-text">{a.store_name || 'No store'}</p>
+                  {a.store_address && <p className="break-words text-sm text-text-muted">{a.store_address}</p>}
+                  {a.store_phone && <p className="break-words text-sm text-text-muted">{a.store_phone}</p>}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => openEdit(a)} aria-label={`Edit ${a.name}`} className="btn btn-outline">Edit</button>
+                <button type="button" onClick={() => handleDelete(a)} aria-label={`Delete ${a.name}`} className="btn btn-quiet">Delete</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }

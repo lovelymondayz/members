@@ -1,20 +1,25 @@
+import { CircleAlert, CircleCheck, Info } from 'lucide-react'
 import { useToastStore } from '../lib/toast'
 
-const colors = {
-  success: 'bg-emerald-600',
-  error: 'bg-red-600',
-  info: 'bg-slate-700',
+const looks = {
+  success: { icon: CircleCheck, border: 'border-success' },
+  error: { icon: CircleAlert, border: 'border-danger' },
+  info: { icon: Info, border: 'border-border-strong' },
 } as const
 
 export default function Toaster() {
   const toasts = useToastStore((s) => s.toasts)
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex max-w-sm flex-col gap-2" role="status" aria-live="polite">
-      {toasts.map((t) => (
-        <div key={t.id} className={`${colors[t.type]} rounded-lg px-4 py-2 text-sm text-white shadow-lg`}>
-          {t.message}
-        </div>
-      ))}
+    <div className="no-print fixed inset-x-4 bottom-4 z-50 flex flex-col items-end gap-2" role="status" aria-live="polite">
+      {toasts.map((t) => {
+        const { icon: Icon, border } = looks[t.type]
+        return (
+          <div key={t.id} className={`flex max-w-sm items-center gap-3 rounded-lg border bg-surface px-4 py-3 text-sm text-text shadow-md ${border}`}>
+            <Icon size={20} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
+            {t.message}
+          </div>
+        )
+      })}
     </div>
   )
 }
