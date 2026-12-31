@@ -4,6 +4,7 @@ import Skeleton from '../components/Skeleton'
 import { api } from '../api/client'
 import { toast } from '../lib/toast'
 import StatusBadge from '../components/StatusBadge'
+import { useAuthStore } from '../store/authStore'
 
 interface Invoice {
   invoice_id: string
@@ -18,6 +19,7 @@ interface Invoice {
 
 interface Member {
   member_id: string
+  store_id: string
   member_code: string
   user_name?: string
 }
@@ -31,6 +33,7 @@ export default function InvoicesPage() {
   const [submitting, setSubmitting] = useState(false)
   const [payingID, setPayingID] = useState<string | null>(null)
   const [payAmount, setPayAmount] = useState('')
+  const isSuperAdmin = useAuthStore((s) => s.user?.role === 'super_admin')
   const qc = useQueryClient()
 
   const { data: invoices, isLoading } = useQuery({
@@ -58,6 +61,8 @@ export default function InvoicesPage() {
         amount: parseFloat(amount),
         due_date: dueDate,
         description,
+        // A super admin has no store of their own; the invoice belongs to the member's store.
+        ...(isSuperAdmin ? { store_id: members?.find((m) => m.member_id === memberID)?.store_id } : {}),
       })
       setMemberID('')
       setAmount('')

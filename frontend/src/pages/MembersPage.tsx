@@ -3,7 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import Skeleton from '../components/Skeleton'
 import { api } from '../api/client'
+import { getStores } from '../api/admin'
 import { toast } from '../lib/toast'
+import { useAuthStore } from '../store/authStore'
 
 interface Member {
   member_id: string
@@ -21,7 +23,9 @@ export default function MembersPage() {
   const [showCreate, setShowCreate] = useState(false)
   const [code, setCode] = useState('')
   const [tier, setTier] = useState('standard')
+  const [storeID, setStoreID] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const isSuperAdmin = useAuthStore((s) => s.user?.role === 'super_admin')
   const qc = useQueryClient()
   const { data: members, isLoading } = useQuery({
     queryKey: ['members'],
@@ -31,11 +35,14 @@ export default function MembersPage() {
     },
   })
 
+  // A super admin has no store of their own, so the API needs to be told which one.
+  const { data: stores } = useQuery({ queryKey: ['stores'], queryFn: getStores, enabled: isSuperAdmin })
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
     setSubmitting(true)
     try {
-      await api.post('/members', { member_code: code, tier })
+      await api.post('/members', { member_code: code, tier, ...(isSuperAdmin ? { store_id: storeID } : {}) })
       setCode('')
       setTier('standard')
       setShowCreate(false)
@@ -87,6 +94,15 @@ export default function MembersPage() {
                 <option value="vip">VIP</option>
               </select>
             </div>
+            {isSuperAdmin && (
+              <div>
+                <label htmlFor="member-store" className="block text-sm font-medium text-text mb-1">Store</label>
+                <select id="member-store" value={storeID} onChange={(e) => setStoreID(e.target.value)} className="w-full bg-surface border border-border rounded-lg px-4 py-2.5 text-sm text-text" required>
+                  <option value="">Select store...</option>
+                  {stores?.map((s) => <option key={s.store_id} value={s.store_id}>{s.name}</option>)}
+                </select>
+              </div>
+            )}
             <div className="flex items-end gap-2">
               <button
                 type="submit"

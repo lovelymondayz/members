@@ -40,7 +40,7 @@ export default function MemberCardPage() {
         memberCode={card.member_code}
         tier={card.tier}
         color={card.card_color}
-        joinedAt={card.joined_at || undefined}
+        joinedAt={card.joined_at ? new Date(card.joined_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : undefined}
         logoUrl={card.store_logo}
       />
       <p className="mt-4 text-sm text-text-muted">The QR code on the card encodes the member code for quick verification.</p>
