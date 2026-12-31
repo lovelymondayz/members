@@ -24,15 +24,15 @@
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors duration-fast disabled:cursor-not-allowed;
   }
 
   .btn-primary {
-    @apply bg-primary text-white hover:bg-primary-hover active:bg-primary-active;
+    @apply bg-primary text-white hover:bg-primary-hover active:bg-primary-active disabled:bg-surface-alt disabled:text-text-muted;
   }
 
   .btn-outline {
-    @apply border border-border-strong bg-surface text-text hover:bg-surface-alt active:bg-border;
+    @apply border border-border-strong bg-surface text-text hover:bg-surface-alt active:bg-border disabled:bg-surface-alt disabled:text-text-muted;
   }
 
   .btn-quiet {

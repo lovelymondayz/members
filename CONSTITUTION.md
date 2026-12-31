@@ -14,4 +14,4 @@
 
 ## Design System
 
-Per-project accent: `#4F46E5` (Indigo) — Professional, trustworthy, SaaS-appropriate.
+Per-project accent: `#1F4E5F` (Petrol). See `DESIGN.md`.
