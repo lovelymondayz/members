@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/lovelymondayz/members/backend/src/middleware"
 	"github.com/lovelymondayz/members/backend/src/models"
 	"github.com/lovelymondayz/members/backend/src/repository"
 )
@@ -113,7 +114,7 @@ func (h *MemberHandler) GetMember(c *gin.Context) {
 	id := c.Param("id")
 
 	member, err := h.repo.FindByID(id)
-	if err != nil {
+	if err != nil || !middleware.OwnsStore(c, member.StoreID.String()) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "member not found"})
 		return
 	}
@@ -139,7 +140,7 @@ func (h *MemberHandler) UpdateMember(c *gin.Context) {
 	}
 
 	member, err := h.repo.FindByID(id)
-	if err != nil {
+	if err != nil || !middleware.OwnsStore(c, member.StoreID.String()) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "member not found"})
 		return
 	}
@@ -169,6 +170,12 @@ func (h *MemberHandler) UpdateMember(c *gin.Context) {
 func (h *MemberHandler) DeleteMember(c *gin.Context) {
 	id := c.Param("id")
 
+	member, err := h.repo.FindByID(id)
+	if err != nil || !middleware.OwnsStore(c, member.StoreID.String()) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "member not found"})
+		return
+	}
+
 	if err := h.repo.Delete(id); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete member"})
 		return
@@ -188,7 +195,7 @@ func (h *MemberHandler) GetMemberCard(c *gin.Context) {
 	id := c.Param("id")
 
 	member, err := h.repo.FindByIDWithRelations(id)
-	if err != nil {
+	if err != nil || !middleware.OwnsStore(c, member.StoreID.String()) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "member not found"})
 		return
 	}

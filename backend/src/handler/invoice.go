@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/lovelymondayz/members/backend/src/middleware"
 	"github.com/lovelymondayz/members/backend/src/models"
 	"github.com/lovelymondayz/members/backend/src/repository"
 )
@@ -13,12 +14,14 @@ import (
 type InvoiceHandler struct {
 	invoiceRepo *repository.InvoiceRepository
 	paymentRepo *repository.PaymentRepository
+	memberRepo  *repository.MemberRepository
 }
 
-func NewInvoiceHandler(invoiceRepo *repository.InvoiceRepository, paymentRepo *repository.PaymentRepository) *InvoiceHandler {
+func NewInvoiceHandler(invoiceRepo *repository.InvoiceRepository, paymentRepo *repository.PaymentRepository, memberRepo *repository.MemberRepository) *InvoiceHandler {
 	return &InvoiceHandler{
 		invoiceRepo: invoiceRepo,
 		paymentRepo: paymentRepo,
+		memberRepo:  memberRepo,
 	}
 }
 
@@ -135,6 +138,12 @@ func (h *InvoiceHandler) CreateInvoice(c *gin.Context) {
 		return
 	}
 
+	member, err := h.memberRepo.FindByID(req.MemberID)
+	if err != nil || member.StoreID != invoice.StoreID {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "member does not belong to this store"})
+		return
+	}
+
 	invoice.InvoiceNumber = h.invoiceRepo.GenerateInvoiceNumber(invoice.StoreID.String())
 
 	if err := h.invoiceRepo.Create(invoice); err != nil {
@@ -156,7 +165,7 @@ func (h *InvoiceHandler) GetInvoice(c *gin.Context) {
 	id := c.Param("id")
 
 	invoice, err := h.invoiceRepo.FindByID(id)
-	if err != nil {
+	if err != nil || !middleware.OwnsStore(c, invoice.StoreID.String()) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "invoice not found"})
 		return
 	}
@@ -182,7 +191,7 @@ func (h *InvoiceHandler) UpdateInvoice(c *gin.Context) {
 	}
 
 	invoice, err := h.invoiceRepo.FindByID(id)
-	if err != nil {
+	if err != nil || !middleware.OwnsStore(c, invoice.StoreID.String()) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "invoice not found"})
 		return
 	}
@@ -215,6 +224,12 @@ func (h *InvoiceHandler) UpdateInvoice(c *gin.Context) {
 func (h *InvoiceHandler) DeleteInvoice(c *gin.Context) {
 	id := c.Param("id")
 
+	invoice, err := h.invoiceRepo.FindByID(id)
+	if err != nil || !middleware.OwnsStore(c, invoice.StoreID.String()) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "invoice not found"})
+		return
+	}
+
 	if err := h.invoiceRepo.Delete(id); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete invoice"})
 		return
@@ -246,6 +261,12 @@ func (h *InvoiceHandler) RecordPayment(c *gin.Context) {
 		return
 	}
 
+	invoice, err := h.invoiceRepo.FindByID(id)
+	if err != nil || !middleware.OwnsStore(c, invoice.StoreID.String()) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "invoice not found"})
+		return
+	}
+
 	payment := &models.Payment{
 		InvoiceID: invoiceID,
 		Amount:    req.Amount,
@@ -265,10 +286,10 @@ func (h *InvoiceHandler) RecordPayment(c *gin.Context) {
 	}
 
 	// Update invoice status to paid
-	invoice, err := h.invoiceRepo.FindByID(id)
-	if err == nil {
-		invoice.Status = models.InvoicePaid
-		h.invoiceRepo.Update(invoice)
+	invoice.Status = models.InvoicePaid
+	if err := h.invoiceRepo.Update(invoice); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "payment recorded, but the invoice status was not updated"})
+		return
 	}
 
 	c.JSON(http.StatusCreated, payment)
@@ -285,6 +306,12 @@ func (h *InvoiceHandler) GetMemberInvoices(c *gin.Context) {
 	memberID := c.Query("member_id")
 	if memberID == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "member_id is required"})
+		return
+	}
+
+	member, err := h.memberRepo.FindByID(memberID)
+	if err != nil || !middleware.OwnsStore(c, member.StoreID.String()) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "member not found"})
 		return
 	}
 

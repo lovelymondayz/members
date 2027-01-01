@@ -16,12 +16,9 @@ Authenticated endpoints require `Authorization: Bearer <token>`.
 | PUT | `/api/v1/admin/admins/:id` | yes (role-restricted) | 100/min anon, 1000/min authed | `adminHandler.UpdateAdmin` |
 | DELETE | `/api/v1/admin/admins/:id` | yes (role-restricted) | 100/min anon, 1000/min authed | `adminHandler.DeleteAdmin` |
 | GET | `/api/v1/admin/dashboard` | yes (role-restricted) | 100/min anon, 1000/min authed | `adminHandler.DashboardStats` |
-| GET | `/api/v1/auth/google` | no | 5/min | `authHandler.GoogleLogin` |
-| GET | `/api/v1/auth/google/callback` | no | 5/min | `authHandler.GoogleCallback` |
 | POST | `/api/v1/auth/login` | no | 5/min | `authHandler.Login` |
 | POST | `/api/v1/auth/logout` | yes | 100/min anon, 1000/min authed | `authHandler.Logout` |
 | GET | `/api/v1/auth/me` | yes | 100/min anon, 1000/min authed | `authHandler.Me` |
-| POST | `/api/v1/auth/register` | no | 5/min | `authHandler.Register` |
 | GET | `/api/v1/invoices` | yes (role-restricted) | 100/min anon, 1000/min authed | `invoiceHandler.GetInvoices` |
 | POST | `/api/v1/invoices` | yes (role-restricted) | 100/min anon, 1000/min authed | `invoiceHandler.CreateInvoice` |
 | GET | `/api/v1/invoices/:id` | yes (role-restricted) | 100/min anon, 1000/min authed | `invoiceHandler.GetInvoice` |

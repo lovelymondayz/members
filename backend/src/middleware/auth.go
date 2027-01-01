@@ -69,3 +69,20 @@ func RoleRequired(roles ...string) gin.HandlerFunc {
 		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "insufficient permissions"})
 	}
 }
+
+// StoreScope rejects an admin without a store. Behind it, a request without store_id is a super admin's.
+func StoreScope() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if _, hasStore := c.Get("store_id"); !hasStore && c.GetString("role") != "super_admin" {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "no store assigned to this account"})
+			return
+		}
+		c.Next()
+	}
+}
+
+// OwnsStore reports whether the caller may touch data of storeID. Needs StoreScope in front.
+func OwnsStore(c *gin.Context, storeID string) bool {
+	own, scoped := c.Get("store_id")
+	return !scoped || own == storeID
+}

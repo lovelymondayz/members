@@ -58,7 +58,6 @@ membership-saas/
 | `gin-gonic/gin` | HTTP router |
 | `gorm.io/gorm` + `gorm.io/driver/postgres` | ORM |
 | `golang-jwt/jwt/v5` | JWT tokens |
-| `golang.org/x/oauth2` | Google OAuth |
 | `skasquare/go-qrcode` | QR code generation |
 | `joho/godotenv` | Environment loading |
 | `golang-migrate/migrate` | DB migrations |
@@ -66,21 +65,15 @@ membership-saas/
 ### Auth Flow
 
 ```
-1. User clicks "Login with Google"
-   → Frontend redirects to /api/auth/google
-   → Backend redirects to Google OAuth consent screen
-   → User authenticates with Google
-   → Google redirects to /api/auth/google/callback
-   → Backend: verify state, exchange code for token
-   → Fetch user info (email, name, picture)
-   → If new user → create with role=member (default)
-   → Issue JWT (access_token + refresh_token)
-   → Redirect frontend with token
+1. Login: POST /api/v1/auth/login with email and password → JWT (24h)
+   → There is no public registration. A super admin creates store admins.
+   → The first super admin comes from SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD at start.
 
 2. Subsequent requests:
    → Frontend includes Authorization: Bearer <token>
    → Middleware: validate JWT, extract user_id + role
    → RBAC middleware: check role against allowed roles for route
+   → Store scope: a store admin reaches only members and invoices of their own store
 ```
 
 ### RBAC

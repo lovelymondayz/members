@@ -44,8 +44,6 @@ docker compose up -d --build
 
 ### Public
 - `GET /api/health` — Health check
-- `POST /api/auth/google` — Google OAuth login
-- `GET /api/auth/google/callback` — OAuth callback
 
 ### Authenticated (JWT required)
 - `GET /api/members` — List members
