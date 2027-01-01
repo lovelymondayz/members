@@ -63,7 +63,7 @@ export default function AdminsPage() {
   }
 
   const handleDelete = async (a: AdminUser) => {
-    if (!confirm(`Delete ${a.name} and their store, with its members and invoices? This can't be undone.`)) return
+    if (!confirm(`Delete ${a.name} and their store? This can't be undone. The store's members and invoices stay in the database.`)) return
     try { await deleteAdmin(a.user_id); toast.success(`${a.name} deleted`); fetchAdmins() }
     catch { toast.error("Couldn't delete the admin. Try again.") }
   }
